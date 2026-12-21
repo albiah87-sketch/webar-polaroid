@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tes Kamera</title>
+  <style>
+    body { margin: 0; background: #111; color: #fff; font-family: system-ui, sans-serif; padding: 16px; }
+    video { width: 100%; max-height: 70vh; background: #000; border-radius: 12px; display: block; margin-top: 12px; }
+    button { padding: 10px 16px; border: 0; border-radius: 999px; font-weight: 700; margin-top: 12px; }
+    pre { white-space: pre-wrap; background: #222; padding: 12px; border-radius: 10px; }
+  </style>
+</head>
+<body>
+  <button id="btnStart" type="button">Nyalakan Kamera</button>
+  <pre id="log">Menunggu klik...</pre>
+  <video id="vid" autoplay playsinline muted></video>
+  <script>
+    const log = document.getElementById('log');
+    const vid = document.getElementById('vid');
+    document.getElementById('btnStart').addEventListener('click', async () => {
+      try {
+        log.textContent = 'Meminta akses kamera...';
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } },
+          audio: false
+        });
+        vid.srcObject = stream;
+        log.textContent = 'OK! Kamera aktif.';
+      } catch (e) {
+        log.textContent = 'GAGAL: ' + (e.name || '') + ' - ' + (e.message || e);
+      }
+    });
+  </script>
+</body>
+</html>
