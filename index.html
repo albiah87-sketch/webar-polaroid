@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>WebAR Polaroid - Showcase</title>
+  <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/c-frame/aframe-extras@7.2.0/dist/aframe-extras.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+  <style>
+    :root {
+      --bg-glass: rgba(255, 255, 255, 0.92);
+      --ink: #1e1e24;
+      --accent: #e89bb4;
+      --accent-soft: rgba(247, 198, 208, 0.45);
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0f0f13;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Garis pemindai halus sebelum target terkunci */
+    .scan-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 12;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.3s ease;
+    }
+    .scan-overlay.hidden {
+      opacity: 0;
+    }
+    .scan-frame {
+      width: min(72vw, 310px);
+      aspect-ratio: 3 / 4;
+      border: 2px solid rgba(255, 255, 255, 0.65);
+      border-radius: 22px;
+      position: relative;
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.28);
+      overflow: hidden;
+    }
+    .scan-line {
+      position: absolute;
+      left: 8%;
+      right: 8%;
+      height: 3px;
+      background: linear-gradient(90deg, transparent, #ffd1e0, transparent);
+      box-shadow: 0 0 12px #ff9ec0;
+      animation: scanMove 2.2s ease-in-out infinite;
+    }
+    @keyframes scanMove {
+      0% { top: 8%; }
+      50% { top: 90%; }
+      100% { top: 8%; }
+    }
+
+    /* HUD */
+    .hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+    }
+    .top-bar {
+      position: fixed;
+      top: max(12px, env(safe-area-inset-top));
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .pill {
+      background: var(--bg-glass);
+      color: var(--ink);
+      padding: 8px 13px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 62vw;
+    }
+    .top-actions {
+      display: flex;
+      gap: 6px;
+      pointer-events: auto;
+    }
+    .chip-btn {
+      border: 0;
+      background: var(--bg-glass);
+      color: var(--ink);
+      padding: 8px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+    }
+    .chip-btn.active {
+      background: #23192d;
+      color: #ffe3ec;
+    }
+
+    /* Bubble sapaan */
+    .bubble {
+      position: fixed;
+      right: 16px;
+      bottom: calc(92px + env(safe-area-inset-bottom));
+      max-width: 74vw;
+      background: #ffffff;
+      color: var(--ink);
+      padding: 11px 16px;
+      border-radius: 18px 18px 4px 18px;
+      font-size: 14px;
+      font-weight: 700;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+      opacity: 0;
+      transform: translateY(10px) scale(0.94);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    .bubble.show {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    /* Panel info bawah */
+    .info-card {
+      position: fixed;
+      left: 14px;
+      right: 14px;
+      bottom: calc(84px + env(safe-area-inset-bottom));
+      background: rgba(24, 24, 32, 0.94);
+      color: #f6f6fa;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 18px;
+      padding: 14px 16px;
+      font-size: 12.5px;
+      line-height: 1.5;
+      pointer-events: auto;
+      display: none;
+      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.4);
+    }
+    .info-card.show {
+      display: block;
+    }
+
+    /* Tombol utama */
+    .controls {
+      position: fixed;
+      left: 12px;
+      right: 12px;
+      bottom: calc(16px + env(safe-area-inset-bottom));
+      pointer-events: auto;
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    button.main-btn {
+      border: 0;
+      border-radius: 999px;
+      padding: 11px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      background: #1f1d2b;
+      color: #ffffff;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+    }
+    button.main-btn.light {
+      background: rgba(255, 255, 255, 0.95);
+      color: var(--ink);
+    }
+    button.main-btn.locked {
+      background: #c95b84;
+      color: #ffffff;
+    }
+  </style>
+</head>
+<body>
+  <div class="scan-overlay" id="scanOverlay">
+    <div class="scan-frame">
+      <div class="scan-line"></div>
+    </div>
+  </div>
+
+  <div class="hud">
+    <div class="top-bar">
+      <div class="pill" id="status">Arahkan kamera ke foto target</div>
+      <div class="top-actions">
+        <button class="chip-btn" id="btnSound" type="button">Suara: OFF</button>
+        <a class="chip-btn" href="./marker.jpg" target="_blank" rel="noopener noreferrer">Marker</a>
+      </div>
+    </div>
+
+    <div class="bubble" id="haiBubble">Hai! &lt;3</div>
+
+    <div class="info-card" id="infoCard">
+      <strong>Mode Showcase WebAR</strong><br />
+      Status aset: <span id="assetStatus">Memeriksa karakter.glb...</span><br />
+      Tips: Pakai <strong>Kunci Posisi</strong> saat presentasi agar objek tetap tampil meski HP digeser.
+    </div>
+
+    <div class="controls">
+      <button class="main-btn light" id="btnWave" type="button">Sapa Lagi</button>
+      <button class="main-btn" id="btnAction" type="button">Aksi Lain</button>
+      <button class="main-btn light" id="btnLock" type="button">Kunci Posisi</button>
+      <button class="main-btn light" id="btnInfo" type="button">Info</button>
+    </div>
+  </div>
+
+  <a-scene
+    id="scene"
+    mindar-image="imageTargetSrc: ./targets.mind; uiScanning: no; filterMinCF: 0.0004; filterBeta: 0.008; missTolerance: 8; warmupTolerance: 3;"
+    embedded
+    color-space="sRGB"
+    renderer="colorManagement: true, physicallyCorrectLights: true, antialias: true"
+    vr-mode-ui="enabled: false"
+    device-orientation-permission-ui="enabled: false"
+  >
+    <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+
+    <a-light type="ambient" intensity="1.15"></a-light>
+    <a-light type="directional" position="1.2 2.2 2.4" intensity="1.0"></a-light>
+    <a-light type="point" position="0 0.4 0.8" intensity="0.6" color="#ffd6e5"></a-light>
+
+    <a-entity id="target" mindar-image-target="targetIndex: 0">
+      <a-entity id="anchorGroup">
+        <!-- Cincin aura ganda -->
+        <a-ring
+          color="#F7C6D0"
+          material="opacity: 0.78; transparent: true; side: double;"
+          radius-inner="0.33"
+          radius-outer="0.38"
+          position="0 0 0.02"
+          animation="property: rotation; to: 0 0 360; loop: true; dur: 9000; easing: linear"
+        ></a-ring>
+        <a-ring
+          color="#FFE8F0"
+          material="opacity: 0.45; transparent: true; side: double;"
+          radius-inner="0.41"
+          radius-outer="0.43"
+          position="0 0 0.03"
+        ></a-ring>
+
+        <!-- Root karakter -->
+        <a-entity id="characterRoot" position="0 0 0.08" scale="0.001 0.001 0.001" visible="false">
+          <a-entity
+            id="characterModel"
+            gltf-model="./karakter.glb"
+            position="0 0 0"
+            scale="0.45 0.45 0.45"
+          ></a-entity>
+
+          <!-- Fallback prosedural (hilang otomatis saat karakter.glb siap) -->
+          <a-entity
+            id="fallbackRig"
+            position="0 0.25 0.14"
+            animation__float="property: position; dir: alternate; dur: 1600; loop: true; to: 0 0.33 0.14; easing: easeInOutSine"
+          >
+            <a-octahedron
+              id="fallbackCore"
+              radius="0.22"
+              color="#F2AFC5"
+              material="roughness: 0.35; metalness: 0.15"
+              animation="property: rotation; to: 0 360 0; loop: true; dur: 4200; easing: linear"
+            ></a-octahedron>
+            <a-torus
+              radius="0.32"
+              tube="0.018"
+              color="#FFF0F5"
+              position="0 0 0"
+              rotation="65 0 0"
+            ></a-torus>
+          </a-entity>
+        </a-entity>
+      </a-entity>
+    </a-entity>
+  </a-scene>
+
+  <script>
+    (function () {
+      const CLIPS = {
+        wave: 'Wave',
+        idle: 'Idle',
+        extra: 'Cheer'
+      };
+
+      const targetEl = document.getElementById('target');
+      const anchorGroup = document.getElementById('anchorGroup');
+      const rootEl = document.getElementById('characterRoot');
+      const modelEl = document.getElementById('characterModel');
+      const fallbackEl = document.getElementById('fallbackRig');
+      const scanOverlay = document.getElementById('scanOverlay');
+      const statusEl = document.getElementById('status');
+      const assetStatusEl = document.getElementById('assetStatus');
+      const bubbleEl = document.getElementById('haiBubble');
+      const infoCard = document.getElementById('infoCard');
+
+      const btnSound = document.getElementById('btnSound');
+      const btnWave = document.getElementById('btnWave');
+      const btnAction = document.getElementById('btnAction');
+      const btnLock = document.getElementById('btnLock');
+      const btnInfo = document.getElementById('btnInfo');
+
+      let hasModelLoaded = false;
+      let soundEnabled = false;
+      let isLocked = false;
+      let actionIndex = 0;
+      let hideTimer = null;
+
+      const actions = [
+        { key: 'wave', text: 'Hai! <3', speak: 'Hai!', loop: 'once', reps: 1 },
+        { key: 'extra', text: 'Semangat ya! ✨', speak: 'Semangat ya!', loop: 'once', reps: 1 },
+        { key: 'idle', text: 'Santai dulu~', speak: 'Santai dulu', loop: 'repeat', reps: Infinity }
+      ];
+
+      function speakText(text) {
+        if (!soundEnabled || !('speechSynthesis' in window)) {
+          return;
+        }
+        try {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(text);
+          utter.lang = 'id-ID';
+          utter.rate = 1.05;
+          window.speechSynthesis.speak(utter);
+        } catch (err) {
+          // Abaikan jika browser membatasi TTS
+        }
+      }
+
+      function setBubble(text, durationMs) {
+        if (!bubbleEl) {
+          return;
+        }
+        bubbleEl.textContent = text;
+        bubbleEl.classList.add('show');
+        if (hideTimer !== null) {
+          clearTimeout(hideTimer);
+        }
+        if (durationMs > 0) {
+          hideTimer = setTimeout(function () {
+            bubbleEl.classList.remove('show');
+          }, durationMs);
+        }
+      }
+
+      function playClip(clipName, loopMode, repetitions) {
+        if (!hasModelLoaded || !modelEl) {
+          return;
+        }
+        modelEl.removeAttribute('animation-mixer');
+        requestAnimationFrame(function () {
+          modelEl.setAttribute('animation-mixer', {
+            clip: clipName,
+            loop: loopMode,
+            repetitions: repetitions,
+            crossFadeDuration: 0.25
+          });
+        });
+      }
+
+      function popInCharacter() {
+        if (!rootEl) {
+          return;
+        }
+        rootEl.setAttribute('visible', 'true');
+        rootEl.removeAttribute('animation__pop');
+        rootEl.setAttribute('scale', '0.001 0.001 0.001');
+        requestAnimationFrame(function () {
+          rootEl.setAttribute('animation__pop', {
+            property: 'scale',
+            to: '1 1 1',
+            dur: 420,
+            easing: 'easeOutBack'
+          });
+        });
+      }
+
+      function triggerGreeting() {
+        if (scanOverlay) {
+          scanOverlay.classList.add('hidden');
+        }
+        if (statusEl) {
+          statusEl.textContent = isLocked ? 'Posisi dikunci' : 'Target terkunci - menyapa';
+        }
+        popInCharacter();
+        setBubble('Hai! <3', 3200);
+        speakText('Hai!');
+
+        if (hasModelLoaded && modelEl) {
+          playClip(CLIPS.wave, 'once', 1);
+          const onDone = function () {
+            modelEl.removeEventListener('animation-finished', onDone);
+            playClip(CLIPS.idle, 'repeat', Infinity);
+          };
+          modelEl.addEventListener('animation-finished', onDone);
+        }
+      }
+
+      if (modelEl) {
+        modelEl.addEventListener('model-loaded', function () {
+          hasModelLoaded = true;
+          if (fallbackEl) {
+            fallbackEl.setAttribute('visible', 'false');
+          }
+          if (assetStatusEl) {
+            assetStatusEl.textContent = 'karakter.glb aktif (siap animasi)';
+          }
+        });
+
+        modelEl.addEventListener('model-error', function () {
+          hasModelLoaded = false;
+          if (fallbackEl) {
+            fallbackEl.setAttribute('visible', 'true');
+          }
+          if (assetStatusEl) {
+            assetStatusEl.textContent = 'Fallback aktif (taruh karakter.glb untuk upgrade)';
+          }
+        });
+      }
+
+      if (targetEl) {
+        targetEl.addEventListener('targetFound', triggerGreeting);
+
+        targetEl.addEventListener('targetLost', function () {
+          if (isLocked) {
+            if (statusEl) {
+              statusEl.textContent = 'Posisi dikunci (marker lepas)';
+            }
+            return;
+          }
+          if (scanOverlay) {
+            scanOverlay.classList.remove('hidden');
+          }
+          if (statusEl) {
+            statusEl.textContent = 'Arahkan kamera ke foto target';
+          }
+          if (bubbleEl) {
+            bubbleEl.classList.remove('show');
+          }
+          if (rootEl) {
+            rootEl.setAttribute('visible', 'false');
+          }
+        });
+      }
+
+      if (btnSound) {
+        btnSound.addEventListener('click', function () {
+          soundEnabled = !soundEnabled;
+          btnSound.textContent = soundEnabled ? 'Suara: ON' : 'Suara: OFF';
+          btnSound.classList.toggle('active', soundEnabled);
+          if (soundEnabled) {
+            speakText('Suara aktif');
+          }
+        });
+      }
+
+      if (btnWave) {
+        btnWave.addEventListener('click', triggerGreeting);
+      }
+
+      if (btnAction) {
+        btnAction.addEventListener('click', function () {
+          actionIndex = (actionIndex + 1) % actions.length;
+          const act = actions[actionIndex];
+          popInCharacter();
+          setBubble(act.text, 3000);
+          speakText(act.speak);
+          playClip(CLIPS[act.key], act.loop, act.reps);
+        });
+      }
+
+      if (btnLock) {
+        btnLock.addEventListener('click', function () {
+          isLocked = !isLocked;
+          btnLock.textContent = isLocked ? 'Buka Kunci' : 'Kunci Posisi';
+          btnLock.classList.toggle('locked', isLocked);
+
+          if (anchorGroup && targetEl) {
+            if (isLocked) {
+              // Lepas sementara dari parent agar tetap melayang saat marker digeser
+              const worldPos = new THREE.Vector3();
+              const worldQuat = new THREE.Quaternion();
+              anchorGroup.object3D.getWorldPosition(worldPos);
+              anchorGroup.object3D.getWorldQuaternion(worldQuat);
+              document.querySelector('a-scene').object3D.attach(anchorGroup.object3D);
+              if (statusEl) {
+                statusEl.textContent = 'Posisi dikunci';
+              }
+            } else {
+              targetEl.object3D.attach(anchorGroup.object3D);
+              anchorGroup.object3D.position.set(0, 0, 0);
+              anchorGroup.object3D.quaternion.identity();
+              if (statusEl) {
+                statusEl.textContent = 'Tracking aktif kembali';
+              }
+            }
+          }
+        });
+      }
+
+      if (btnInfo) {
+        btnInfo.addEventListener('click', function () {
+          infoCard.classList.toggle('show');
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
