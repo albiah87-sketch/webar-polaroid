@@ -9,10 +9,8 @@
   <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
   <style>
     :root {
-      --bg-glass: rgba(255, 255, 255, 0.92);
+      --bg-glass: rgba(255, 255, 255, 0.94);
       --ink: #1e1e24;
-      --accent: #e89bb4;
-      --accent-soft: rgba(247, 198, 208, 0.45);
     }
     html, body {
       margin: 0;
@@ -25,7 +23,14 @@
       -webkit-tap-highlight-color: transparent;
     }
 
-    /* Garis pemindai halus sebelum target terkunci */
+    /* Sembunyikan UI bawaan MindAR agar tidak ada layar biru */
+    .mindar-ui-overlay,
+    .mindar-ui-loading,
+    .mindar-ui-compatibility,
+    .mindar-ui-scanning {
+      display: none !important;
+    }
+
     .scan-overlay {
       position: fixed;
       inset: 0;
@@ -36,16 +41,14 @@
       justify-content: center;
       transition: opacity 0.3s ease;
     }
-    .scan-overlay.hidden {
-      opacity: 0;
-    }
+    .scan-overlay.hidden { opacity: 0; }
     .scan-frame {
       width: min(72vw, 310px);
       aspect-ratio: 3 / 4;
-      border: 2px solid rgba(255, 255, 255, 0.65);
+      border: 2px solid rgba(255, 255, 255, 0.7);
       border-radius: 22px;
       position: relative;
-      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.28);
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.25);
       overflow: hidden;
     }
     .scan-line {
@@ -63,7 +66,6 @@
       100% { top: 8%; }
     }
 
-    /* HUD */
     .hud {
       position: fixed;
       inset: 0;
@@ -76,6 +78,7 @@
       left: 12px;
       right: 12px;
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
       gap: 8px;
@@ -91,12 +94,13 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      max-width: 62vw;
+      max-width: 56vw;
     }
     .top-actions {
       display: flex;
       gap: 6px;
       pointer-events: auto;
+      flex-shrink: 0;
     }
     .chip-btn {
       border: 0;
@@ -108,6 +112,7 @@
       font-weight: 700;
       cursor: pointer;
       text-decoration: none;
+      white-space: nowrap;
       box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
     }
     .chip-btn.active {
@@ -115,7 +120,33 @@
       color: #ffe3ec;
     }
 
-    /* Bubble sapaan */
+    .error-banner {
+      position: fixed;
+      left: 14px;
+      right: 14px;
+      top: 72px;
+      background: rgba(120, 18, 38, 0.95);
+      color: #fff;
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 12.5px;
+      line-height: 1.45;
+      z-index: 30;
+      display: none;
+      pointer-events: auto;
+    }
+    .error-banner.show { display: block; }
+    .error-banner button {
+      margin-top: 8px;
+      border: 0;
+      border-radius: 999px;
+      padding: 7px 12px;
+      font-weight: 700;
+      background: #fff;
+      color: #5b0d1d;
+      cursor: pointer;
+    }
+
     .bubble {
       position: fixed;
       right: 16px;
@@ -137,13 +168,12 @@
       transform: translateY(0) scale(1);
     }
 
-    /* Panel info bawah */
     .info-card {
       position: fixed;
       left: 14px;
       right: 14px;
       bottom: calc(84px + env(safe-area-inset-bottom));
-      background: rgba(24, 24, 32, 0.94);
+      background: rgba(24, 24, 32, 0.95);
       color: #f6f6fa;
       border: 1px solid rgba(255, 255, 255, 0.14);
       border-radius: 18px;
@@ -154,11 +184,8 @@
       display: none;
       box-shadow: 0 14px 30px rgba(0, 0, 0, 0.4);
     }
-    .info-card.show {
-      display: block;
-    }
+    .info-card.show { display: block; }
 
-    /* Tombol utama */
     .controls {
       position: fixed;
       left: 12px;
@@ -200,11 +227,16 @@
 
   <div class="hud">
     <div class="top-bar">
-      <div class="pill" id="status">Arahkan kamera ke foto target</div>
+      <div class="pill" id="status">Menyiapkan kamera...</div>
       <div class="top-actions">
         <button class="chip-btn" id="btnSound" type="button">Suara: OFF</button>
         <a class="chip-btn" href="./marker.jpg" target="_blank" rel="noopener noreferrer">Marker</a>
       </div>
+    </div>
+
+    <div class="error-banner" id="errorBanner">
+      <div id="errorText">Kamera tidak bisa dimulai.</div>
+      <button type="button" id="btnRetryCam">Coba Kamera Lagi</button>
     </div>
 
     <div class="bubble" id="haiBubble">Hai! &lt;3</div>
@@ -225,7 +257,7 @@
 
   <a-scene
     id="scene"
-    mindar-image="imageTargetSrc: ./targets.mind; uiScanning: no; filterMinCF: 0.0004; filterBeta: 0.008; missTolerance: 8; warmupTolerance: 3;"
+    mindar-image="imageTargetSrc: ./targets.mind; uiLoading: no; uiScanning: no; uiError: no; filterMinCF: 0.0004; filterBeta: 0.008; missTolerance: 8; warmupTolerance: 3;"
     embedded
     color-space="sRGB"
     renderer="colorManagement: true, physicallyCorrectLights: true, antialias: true"
@@ -240,7 +272,6 @@
 
     <a-entity id="target" mindar-image-target="targetIndex: 0">
       <a-entity id="anchorGroup">
-        <!-- Cincin aura ganda -->
         <a-ring
           color="#F7C6D0"
           material="opacity: 0.78; transparent: true; side: double;"
@@ -257,7 +288,6 @@
           position="0 0 0.03"
         ></a-ring>
 
-        <!-- Root karakter -->
         <a-entity id="characterRoot" position="0 0 0.08" scale="0.001 0.001 0.001" visible="false">
           <a-entity
             id="characterModel"
@@ -266,7 +296,6 @@
             scale="0.45 0.45 0.45"
           ></a-entity>
 
-          <!-- Fallback prosedural (hilang otomatis saat karakter.glb siap) -->
           <a-entity
             id="fallbackRig"
             position="0 0.25 0.14"
@@ -294,12 +323,9 @@
 
   <script>
     (function () {
-      const CLIPS = {
-        wave: 'Wave',
-        idle: 'Idle',
-        extra: 'Cheer'
-      };
+      const CLIPS = { wave: 'Wave', idle: 'Idle', extra: 'Cheer' };
 
+      const sceneEl = document.getElementById('scene');
       const targetEl = document.getElementById('target');
       const anchorGroup = document.getElementById('anchorGroup');
       const rootEl = document.getElementById('characterRoot');
@@ -310,12 +336,15 @@
       const assetStatusEl = document.getElementById('assetStatus');
       const bubbleEl = document.getElementById('haiBubble');
       const infoCard = document.getElementById('infoCard');
+      const errorBanner = document.getElementById('errorBanner');
+      const errorText = document.getElementById('errorText');
 
       const btnSound = document.getElementById('btnSound');
       const btnWave = document.getElementById('btnWave');
       const btnAction = document.getElementById('btnAction');
       const btnLock = document.getElementById('btnLock');
       const btnInfo = document.getElementById('btnInfo');
+      const btnRetryCam = document.getElementById('btnRetryCam');
 
       let hasModelLoaded = false;
       let soundEnabled = false;
@@ -329,30 +358,32 @@
         { key: 'idle', text: 'Santai dulu~', speak: 'Santai dulu', loop: 'repeat', reps: Infinity }
       ];
 
+      function showError(msg) {
+        if (errorText) errorText.textContent = msg;
+        if (errorBanner) errorBanner.classList.add('show');
+        if (statusEl) statusEl.textContent = 'Kamera bermasalah';
+      }
+
+      function clearError() {
+        if (errorBanner) errorBanner.classList.remove('show');
+      }
+
       function speakText(text) {
-        if (!soundEnabled || !('speechSynthesis' in window)) {
-          return;
-        }
+        if (!soundEnabled || !('speechSynthesis' in window)) return;
         try {
           window.speechSynthesis.cancel();
           const utter = new SpeechSynthesisUtterance(text);
           utter.lang = 'id-ID';
           utter.rate = 1.05;
           window.speechSynthesis.speak(utter);
-        } catch (err) {
-          // Abaikan jika browser membatasi TTS
-        }
+        } catch (err) {}
       }
 
       function setBubble(text, durationMs) {
-        if (!bubbleEl) {
-          return;
-        }
+        if (!bubbleEl) return;
         bubbleEl.textContent = text;
         bubbleEl.classList.add('show');
-        if (hideTimer !== null) {
-          clearTimeout(hideTimer);
-        }
+        if (hideTimer !== null) clearTimeout(hideTimer);
         if (durationMs > 0) {
           hideTimer = setTimeout(function () {
             bubbleEl.classList.remove('show');
@@ -361,9 +392,7 @@
       }
 
       function playClip(clipName, loopMode, repetitions) {
-        if (!hasModelLoaded || !modelEl) {
-          return;
-        }
+        if (!hasModelLoaded || !modelEl) return;
         modelEl.removeAttribute('animation-mixer');
         requestAnimationFrame(function () {
           modelEl.setAttribute('animation-mixer', {
@@ -376,9 +405,7 @@
       }
 
       function popInCharacter() {
-        if (!rootEl) {
-          return;
-        }
+        if (!rootEl) return;
         rootEl.setAttribute('visible', 'true');
         rootEl.removeAttribute('animation__pop');
         rootEl.setAttribute('scale', '0.001 0.001 0.001');
@@ -393,12 +420,8 @@
       }
 
       function triggerGreeting() {
-        if (scanOverlay) {
-          scanOverlay.classList.add('hidden');
-        }
-        if (statusEl) {
-          statusEl.textContent = isLocked ? 'Posisi dikunci' : 'Target terkunci - menyapa';
-        }
+        if (scanOverlay) scanOverlay.classList.add('hidden');
+        if (statusEl) statusEl.textContent = isLocked ? 'Posisi dikunci' : 'Target terkunci - menyapa';
         popInCharacter();
         setBubble('Hai! <3', 3200);
         speakText('Hai!');
@@ -413,50 +436,72 @@
         }
       }
 
+      async function testCameraPermission() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showError('Browser ini tidak mendukung akses kamera (getUserMedia). Coba buka di Chrome terbaru.');
+          return;
+        }
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' } },
+            audio: false
+          });
+          stream.getTracks().forEach(function (t) { t.stop(); });
+          clearError();
+          if (statusEl) statusEl.textContent = 'Arahkan kamera ke foto target';
+        } catch (err) {
+          const name = err && err.name ? err.name : 'Error';
+          if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+            showError('Izin kamera ditolak/diblokir. Buka Setelan HP > Aplikasi > Chrome > Izin > Kamera > Izinkan.');
+          } else if (name === 'NotReadableError') {
+            showError('Kamera sedang dipakai aplikasi lain. Tutup aplikasi kamera/video lain lalu coba lagi.');
+          } else {
+            showError('Gagal mengakses kamera (' + name + ').');
+          }
+        }
+      }
+
+      if (sceneEl) {
+        sceneEl.addEventListener('arReady', function () {
+          clearError();
+          if (statusEl) statusEl.textContent = 'Arahkan kamera ke foto target';
+        });
+        sceneEl.addEventListener('arError', function () {
+          showError('MindAR gagal memulai kamera atau memuat targets.mind.');
+        });
+      }
+
       if (modelEl) {
         modelEl.addEventListener('model-loaded', function () {
           hasModelLoaded = true;
-          if (fallbackEl) {
-            fallbackEl.setAttribute('visible', 'false');
-          }
-          if (assetStatusEl) {
-            assetStatusEl.textContent = 'karakter.glb aktif (siap animasi)';
-          }
+          if (fallbackEl) fallbackEl.setAttribute('visible', 'false');
+          if (assetStatusEl) assetStatusEl.textContent = 'karakter.glb aktif (siap animasi)';
         });
-
         modelEl.addEventListener('model-error', function () {
           hasModelLoaded = false;
-          if (fallbackEl) {
-            fallbackEl.setAttribute('visible', 'true');
-          }
-          if (assetStatusEl) {
-            assetStatusEl.textContent = 'Fallback aktif (taruh karakter.glb untuk upgrade)';
-          }
+          if (fallbackEl) fallbackEl.setAttribute('visible', 'true');
+          if (assetStatusEl) assetStatusEl.textContent = 'Fallback aktif (taruh karakter.glb untuk upgrade)';
         });
       }
 
       if (targetEl) {
         targetEl.addEventListener('targetFound', triggerGreeting);
-
         targetEl.addEventListener('targetLost', function () {
           if (isLocked) {
-            if (statusEl) {
-              statusEl.textContent = 'Posisi dikunci (marker lepas)';
-            }
+            if (statusEl) statusEl.textContent = 'Posisi dikunci (marker lepas)';
             return;
           }
-          if (scanOverlay) {
-            scanOverlay.classList.remove('hidden');
-          }
-          if (statusEl) {
-            statusEl.textContent = 'Arahkan kamera ke foto target';
-          }
-          if (bubbleEl) {
-            bubbleEl.classList.remove('show');
-          }
-          if (rootEl) {
-            rootEl.setAttribute('visible', 'false');
-          }
+          if (scanOverlay) scanOverlay.classList.remove('hidden');
+          if (statusEl) statusEl.textContent = 'Arahkan kamera ke foto target';
+          if (bubbleEl) bubbleEl.classList.remove('show');
+          if (rootEl) rootEl.setAttribute('visible', 'false');
+        });
+      }
+
+      if (btnRetryCam) {
+        btnRetryCam.addEventListener('click', function () {
+          testCameraPermission();
+          window.location.reload();
         });
       }
 
@@ -465,15 +510,11 @@
           soundEnabled = !soundEnabled;
           btnSound.textContent = soundEnabled ? 'Suara: ON' : 'Suara: OFF';
           btnSound.classList.toggle('active', soundEnabled);
-          if (soundEnabled) {
-            speakText('Suara aktif');
-          }
+          if (soundEnabled) speakText('Suara aktif');
         });
       }
 
-      if (btnWave) {
-        btnWave.addEventListener('click', triggerGreeting);
-      }
+      if (btnWave) btnWave.addEventListener('click', triggerGreeting);
 
       if (btnAction) {
         btnAction.addEventListener('click', function () {
@@ -494,22 +535,17 @@
 
           if (anchorGroup && targetEl) {
             if (isLocked) {
-              // Lepas sementara dari parent agar tetap melayang saat marker digeser
               const worldPos = new THREE.Vector3();
               const worldQuat = new THREE.Quaternion();
               anchorGroup.object3D.getWorldPosition(worldPos);
               anchorGroup.object3D.getWorldQuaternion(worldQuat);
-              document.querySelector('a-scene').object3D.attach(anchorGroup.object3D);
-              if (statusEl) {
-                statusEl.textContent = 'Posisi dikunci';
-              }
+              sceneEl.object3D.attach(anchorGroup.object3D);
+              if (statusEl) statusEl.textContent = 'Posisi dikunci';
             } else {
               targetEl.object3D.attach(anchorGroup.object3D);
               anchorGroup.object3D.position.set(0, 0, 0);
               anchorGroup.object3D.quaternion.identity();
-              if (statusEl) {
-                statusEl.textContent = 'Tracking aktif kembali';
-              }
+              if (statusEl) statusEl.textContent = 'Tracking aktif kembali';
             }
           }
         });
@@ -520,6 +556,8 @@
           infoCard.classList.toggle('show');
         });
       }
+
+      testCameraPermission();
     })();
   </script>
 </body>
