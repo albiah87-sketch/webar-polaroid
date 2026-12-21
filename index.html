@@ -18,7 +18,7 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: #0f0f13;
+      background: #000000;
       font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
       -webkit-tap-highlight-color: transparent;
     }
@@ -29,6 +29,28 @@
     .mindar-ui-compatibility,
     .mindar-ui-scanning {
       display: none !important;
+    }
+
+    /* Paksa video kamera MindAR & canvas tetap terlihat di belakang HUD */
+    video,
+    .mindar-image-video {
+      position: fixed !important;
+      inset: 0 !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      object-fit: cover !important;
+      z-index: 1 !important;
+      background: transparent !important;
+    }
+
+    a-scene,
+    a-scene canvas {
+      position: fixed !important;
+      inset: 0 !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      z-index: 2 !important;
+      background: transparent !important;
     }
 
     .scan-overlay {
@@ -45,10 +67,10 @@
     .scan-frame {
       width: min(72vw, 310px);
       aspect-ratio: 3 / 4;
-      border: 2px solid rgba(255, 255, 255, 0.7);
+      border: 2px solid rgba(255, 255, 255, 0.75);
       border-radius: 22px;
       position: relative;
-      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.25);
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.22);
       overflow: hidden;
     }
     .scan-line {
@@ -260,7 +282,7 @@
     mindar-image="imageTargetSrc: ./targets.mind; uiLoading: no; uiScanning: no; uiError: no; filterMinCF: 0.0004; filterBeta: 0.008; missTolerance: 8; warmupTolerance: 3;"
     embedded
     color-space="sRGB"
-    renderer="colorManagement: true, physicallyCorrectLights: true, antialias: true"
+    renderer="alpha: true; colorManagement: true; physicallyCorrectLights: true; antialias: true"
     vr-mode-ui="enabled: false"
     device-orientation-permission-ui="enabled: false"
   >
@@ -436,7 +458,7 @@
         }
       }
 
-      async function testCameraPermission() {
+      async function checkCameraPermission() {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
           showError('Browser ini tidak mendukung akses kamera (getUserMedia). Coba buka di Chrome terbaru.');
           return;
@@ -448,7 +470,7 @@
           });
           stream.getTracks().forEach(function (t) { t.stop(); });
           clearError();
-          if (statusEl) statusEl.textContent = 'Arahkan kamera ke foto target';
+          window.location.reload();
         } catch (err) {
           const name = err && err.name ? err.name : 'Error';
           if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
@@ -499,10 +521,7 @@
       }
 
       if (btnRetryCam) {
-        btnRetryCam.addEventListener('click', function () {
-          testCameraPermission();
-          window.location.reload();
-        });
+        btnRetryCam.addEventListener('click', checkCameraPermission);
       }
 
       if (btnSound) {
@@ -556,8 +575,6 @@
           infoCard.classList.toggle('show');
         });
       }
-
-      testCameraPermission();
     })();
   </script>
 </body>
