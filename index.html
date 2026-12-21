@@ -18,20 +18,19 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: #000000;
+      background: #000000 !important;
       font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
       -webkit-tap-highlight-color: transparent;
     }
 
-    /* Sembunyikan UI bawaan MindAR agar tidak ada layar biru */
-    .mindar-ui-overlay,
-    .mindar-ui-loading,
-    .mindar-ui-compatibility,
-    .mindar-ui-scanning {
+    /* Sembunyikan semua overlay bawaan MindAR */
+    [class*="mindar-ui"] {
       display: none !important;
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
     }
 
-    /* Paksa video kamera MindAR & canvas tetap terlihat di belakang HUD */
     video,
     .mindar-image-video {
       position: fixed !important;
@@ -40,7 +39,7 @@
       height: 100vh !important;
       object-fit: cover !important;
       z-index: 1 !important;
-      background: transparent !important;
+      background: #000000 !important;
     }
 
     a-scene,
@@ -70,7 +69,7 @@
       border: 2px solid rgba(255, 255, 255, 0.75);
       border-radius: 22px;
       position: relative;
-      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.22);
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.25);
       overflow: hidden;
     }
     .scan-line {
@@ -369,6 +368,7 @@
       const btnRetryCam = document.getElementById('btnRetryCam');
 
       let hasModelLoaded = false;
+      let arIsReady = false;
       let soundEnabled = false;
       let isLocked = false;
       let actionIndex = 0;
@@ -379,6 +379,14 @@
         { key: 'extra', text: 'Semangat ya! ✨', speak: 'Semangat ya!', loop: 'once', reps: 1 },
         { key: 'idle', text: 'Santai dulu~', speak: 'Santai dulu', loop: 'repeat', reps: Infinity }
       ];
+
+      function hideStrayOverlays() {
+        document.querySelectorAll('body > div').forEach(function (el) {
+          if (!el.classList.contains('hud') && !el.classList.contains('scan-overlay')) {
+            el.style.setProperty('display', 'none', 'important');
+          }
+        });
+      }
 
       function showError(msg) {
         if (errorText) errorText.textContent = msg;
@@ -483,8 +491,20 @@
         }
       }
 
+      hideStrayOverlays();
+      setTimeout(hideStrayOverlays, 800);
+      setTimeout(hideStrayOverlays, 2000);
+
+      setTimeout(function () {
+        if (!arIsReady) {
+          showError('MindAR belum siap setelah 8 detik. Cek apakah targets.mind terbaca atau tekan Coba Kamera Lagi.');
+        }
+      }, 8000);
+
       if (sceneEl) {
         sceneEl.addEventListener('arReady', function () {
+          arIsReady = true;
+          hideStrayOverlays();
           clearError();
           if (statusEl) statusEl.textContent = 'Arahkan kamera ke foto target';
         });
